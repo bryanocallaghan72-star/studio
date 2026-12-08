@@ -510,12 +510,14 @@ export const appData: AppData = {
     }
   ],
   mapMyDayOptions: [
+    // VISION: this first slot is where a sponsored plan would sit (brand-backed
+    // itinerary). Unbranded until there is a real sponsor agreement.
     {
       id: 'mmd-patron',
-      title: 'The Patrón Margarita Sunset',
-      description: 'Sponsored by Patrón',
+      title: 'The Margarita Sunset',
+      description: 'Golden hour, sorted',
       request: {
-        vibe: 'A Patrón Margarita Sunset Vibe: Start with a scenic walk, then find the perfect spot to enjoy a refreshing Patrón Margarita as the sun goes down. End with a casual dinner.',
+        vibe: 'A Margarita Sunset Vibe: Start with a scenic walk, then find the perfect spot to enjoy a refreshing margarita as the sun goes down. End with a casual dinner.',
         categoryHint: 'Prioritise Vibes and Cocktails venues for drinks stops, Restaurants for dinner.',
         pace: 2,
         budget: 3,
@@ -524,10 +526,10 @@ export const appData: AppData = {
       },
       mockItinerary: [
         { time: '17:00', name: 'Bondi to Bronte Coastal Walk', venueId: 'bondi-to-bronte-coastal-walk', notes: 'Golden hour walk.' },
-        { time: '18:00', name: 'Hotel Ravesis', venueId: 'hotel-ravesis', notes: 'Enjoy a 2-for-1 Patrón Margarita deal.' },
+        { time: '18:00', name: 'Hotel Ravesis', venueId: 'hotel-ravesis', notes: 'Margaritas as the sun goes down.' },
         { time: '19:30', name: 'La Piadina', venueId: 'la-piadina', notes: 'Casual and delicious Italian street food.' }
       ],
-      curatedMessage: 'Golden hour deserves a golden plan. Patrón approves. 🌅'
+      curatedMessage: 'Golden hour deserves a golden plan. 🌅'
     },
     {
       id: 'mmd1',
@@ -589,7 +591,7 @@ export const appData: AppData = {
     {
       id: 'mmd4',
       title: 'Date Night - Bondi',
-      description: 'Cliffop glow & photo spots',
+      description: 'Clifftop glow & photo spots',
       request: {
         vibe: 'A classic, romantic date night in Bondi. I want a fantastic meal at a popular spot, followed by rooftop drinks with an amazing ocean view for sunset, and a final stop for a scenic walk and cocktails.',
         categoryHint: 'Prioritise Restaurants for dinner, Cocktails for drinks, Vibes for atmosphere.',

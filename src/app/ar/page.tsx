@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Flame, Layers, Sparkles } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ARLayerSlider } from '@/components/iykyk/ar/ARLayerSlider';
 import { ARPinLayer } from '@/components/iykyk/ar/ARPinLayer';
 import { ARCameraFeed } from '@/components/iykyk/ar/ARCameraFeed';
 import { useCamera } from '@/hooks/useCamera';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { MobileNav } from '@/components/iykyk/MobileNav';
 
 export type LayerType = 'all' | 'fire' | 'deals' | 'drops' | 'quests' | 'rewards';

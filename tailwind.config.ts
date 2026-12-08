@@ -10,8 +10,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['var(--font-inter)', 'sans-serif'],
-        headline: ['var(--font-inter)', 'sans-serif'],
+        body: ['system-ui', '-apple-system', 'SF Pro Display', 'sans-serif'],
+        headline: ['system-ui', '-apple-system', 'SF Pro Display', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {

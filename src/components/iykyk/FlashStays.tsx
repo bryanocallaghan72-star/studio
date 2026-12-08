@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Zap, Ticket, Bed, Copy, Check } from "lucide-react";
+import { Zap, Bed, Copy, Check } from "lucide-react";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
@@ -97,7 +97,7 @@ export function FlashStays() {
             }
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
+        } catch (_err) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }

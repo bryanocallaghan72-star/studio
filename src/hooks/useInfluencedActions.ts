@@ -63,7 +63,7 @@ export function useInfluencedActions(creatorId: string) {
     const weeklyActionsList = actions.filter(a => {
         try {
             return isAfter(parseISO(a.timestamp), sevenDaysAgo);
-        } catch (e) {
+        } catch (_e) {
             return false;
         }
     });
@@ -92,7 +92,7 @@ export function useInfluencedActions(creatorId: string) {
             if (action.actionType === 'bookStay') entry.stays++;
             if (action.actionType === 'joinSocial') entry.social++;
           }
-      } catch (e) {
+      } catch (_e) {
           // Skip invalid timestamps
       }
     });

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Utensils, CheckCircle, Copy, Check, Plus, Loader2, X } from "lucide-react";
+import { Utensils, CheckCircle, Copy, Check, Plus, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,7 +17,6 @@ import { doc, collection, serverTimestamp } from 'firebase/firestore';
 import { useTableDrops, type TableDrop } from '@/hooks/useTableDrops';
 import { useVenues } from '@/hooks/useVenues';
 import { useCreators } from '@/hooks/useCreators';
-import { cn } from '@/lib/utils';
 import { useDemoTime } from '@/context/DemoTimeContext';
 import { useToast } from '@/hooks/use-toast';
 
@@ -209,7 +208,7 @@ export function Tables() {
             }
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
+        } catch (_err) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }

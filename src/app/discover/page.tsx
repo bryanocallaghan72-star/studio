@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { useUser } from '@/firebase';
 import { Card, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import Image from "next/image";
@@ -33,6 +35,15 @@ const iconMap: { [key: string]: React.ElementType } = {
 
 export default function DiscoverPage() {
   const { currentPhase } = useDemoTime();
+  const { user } = useUser();
+
+  // Same check GodModeButton uses. This only hides the link for everyone
+  // else; real protection for /admin has to come from Firestore rules.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    const isAd = user?.email?.endsWith('@iykyk.com') || localStorage.getItem('iykyk_godmode') === 'true';
+    setIsAdmin(!!isAd);
+  }, [user]);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-[#f2ece0]">
@@ -157,14 +168,16 @@ export default function DiscoverPage() {
                 </Link>
             </div>
 
-            <div className="text-center pb-8">
-                <Button asChild variant="ghost" className="text-section-label">
-                    <Link href="/admin">
-                        <Wrench className="mr-2 h-3 w-3" />
-                        Admin Panel
-                    </Link>
-                </Button>
-            </div>
+            {isAdmin && (
+              <div className="text-center pb-8">
+                  <Button asChild variant="ghost" className="text-section-label">
+                      <Link href="/admin">
+                          <Wrench className="mr-2 h-3 w-3" />
+                          Admin Panel
+                      </Link>
+                  </Button>
+              </div>
+            )}
         </div>
       </div>
     </div>

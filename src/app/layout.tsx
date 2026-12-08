@@ -3,18 +3,10 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { Inter } from 'next/font/google';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
-import { cn } from '@/lib/utils';
 import { DemoTimeProvider } from '@/context/DemoTimeContext';
 import GodModeButton from '@/components/iykyk/GodModeButton';
 import { BottomNav } from '@/components/layout/BottomNav';
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-});
 
 export const metadata: Metadata = {
   title: 'iykyk: Your real-time cultural portal to Bondi.',
@@ -29,7 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={cn(inter.variable, "font-body antialiased")}>
+      <body className="font-body antialiased">
         <FirebaseClientProvider>
           <DemoTimeProvider>
             <div className="flex min-h-screen w-full flex-col bg-background">

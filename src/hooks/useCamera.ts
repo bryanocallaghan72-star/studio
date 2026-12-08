@@ -8,14 +8,17 @@ export function useCamera() {
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
 
     useEffect(() => {
+        let activeStream: MediaStream | null = null;
+
         const getCameraPermission = async () => {
             if (hasCameraPermission !== null) return;
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ 
                   video: { 
                     facingMode: 'environment' // <--- This forces the rear camera
-                  } 
+	                  } 
                 });
+                activeStream = stream;
                 setHasCameraPermission(true);
 
                 if (videoRef.current) {
@@ -31,10 +34,7 @@ export function useCamera() {
 
         // Cleanup function to stop video stream
         return () => {
-            if (videoRef.current && videoRef.current.srcObject) {
-                const stream = videoRef.current.srcObject as MediaStream;
-                stream.getTracks().forEach(track => track.stop());
-            }
+            activeStream?.getTracks().forEach(track => track.stop());
         };
     }, [hasCameraPermission]); // Rerun if permission state changes from null
 

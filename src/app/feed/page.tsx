@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Bell, Plus, Loader2 } from 'lucide-react';
+import { Bell, Plus } from 'lucide-react';
 import { FeedCard, type FeedPost } from '@/components/feed/FeedCard';
 import { CreatePostSheet } from '@/components/feed/CreatePostSheet';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';

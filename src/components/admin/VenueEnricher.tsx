@@ -25,9 +25,10 @@ import {
   SelectValue 
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Save, Sparkles, Utensils, Armchair, FileText, Clock, AlertCircle } from 'lucide-react';
+import { Loader2, Save, Sparkles, Utensils, Armchair, FileText, AlertCircle, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { isGoogleCacheExpired, isGoogleCacheExpiringSoon } from '@/lib/venue-source';
+import { getVenueOpenStatus } from '@/lib/venue-status';
 import type { Venue } from '@/types/venue';
 
 interface VenueOption {
@@ -57,6 +58,7 @@ export function VenueEnricher() {
   const [cuisine, setCuisine] = useState('');
   const [seating, setSeating] = useState<'indoor' | 'outdoor' | 'both' | ''>('');
   const [description, setDescription] = useState('');
+  const [openingHours, setOpeningHours] = useState('');
 
   // Initial fetch of all venues
   useEffect(() => {
@@ -98,6 +100,7 @@ export function VenueEnricher() {
           setCuisine((data as any).cuisine || '');
           setSeating((data as any).seating || '');
           setDescription(data.description || '');
+          setOpeningHours((data as any).iykyk?.openingHours || (data as any).ownerHours || '');
         }
       } catch (error) {
         console.error("Error fetching venue details:", error);
@@ -123,6 +126,9 @@ export function VenueEnricher() {
       cuisine: cuisine,
       seating: seating,
       description: description,
+      // iykyk-owned hours (not Google data). Flow, the Vibe map and venue
+      // pages read this first to decide "open now".
+      iykyk: { openingHours: openingHours.trim() },
       updatedAt: serverTimestamp(),
     };
 
@@ -158,6 +164,11 @@ export function VenueEnricher() {
     }
     return <Badge variant="secondary" className="bg-green-100 text-green-600 border-none">Cache Fresh</Badge>;
   };
+
+  // Live check so a mistyped range is caught before saving.
+  const hoursCheck = openingHours.trim()
+    ? getVenueOpenStatus({ iykyk: { openingHours: openingHours.trim() } })
+    : null;
 
   if (!isMounted) return null;
 
@@ -246,6 +257,27 @@ export function VenueEnricher() {
                       <SelectItem value="both">Both Indoor & Outdoor</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="openingHours" className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-[#c4762a]" />
+                    Opening Hours
+                  </Label>
+                  <Input
+                    id="openingHours"
+                    placeholder="e.g. 7am - 3pm, 5pm - 12am, 24/7"
+                    value={openingHours}
+                    onChange={(e) => setOpeningHours(e.target.value)}
+                    className="bg-white border-black/10"
+                  />
+                  {hoursCheck && (
+                    <p className={`text-xs ${hoursCheck.isOpen === null ? 'text-red-600' : 'text-muted-foreground'}`}>
+                      {hoursCheck.isOpen === null
+                        ? "Can't read these hours. Use one range like 7am - 3pm."
+                        : `Reads as: ${hoursCheck.label.toLowerCase()} right now.`}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">

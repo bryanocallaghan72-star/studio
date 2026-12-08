@@ -1,7 +1,6 @@
 // In src/components/iykyk/DesktopNavContent.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
@@ -18,7 +17,6 @@ import {
   User,
   Dumbbell,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 export function DesktopNavContent() {
   const pathname = usePathname();
@@ -45,7 +43,7 @@ export function DesktopNavContent() {
     <SidebarMenu>
       {navItems.map((item) => {
         // Special check for the profile link's active state
-        let isActive = item.key === 'profile' ? isProfileActive : pathname === item.href;
+        const isActive = item.key === 'profile' ? isProfileActive : pathname === item.href;
 
         return (
           <SidebarMenuItem key={item.key || item.href}>

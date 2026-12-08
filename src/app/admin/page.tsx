@@ -25,13 +25,7 @@ function Seeder() {
   const [isDryRun, setIsDryRun] = useState(true);
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
-  
-  let firestore: any;
-  try {
-    firestore = useFirestore();
-  } catch (e) {
-    console.warn("useFirestore could not be used, likely outside of a provider. Seeding will be disabled.");
-  }
+  const firestore = useFirestore();
 
   const handleAnonymousSignIn = async () => {
     if (!auth) return;

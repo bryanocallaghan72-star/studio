@@ -3,11 +3,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useVenues } from './useVenues';
 import { rankVenues, type ScoredVenue, type ScoringContext } from '@/lib/scoring';
+import { getVenueVibeTags } from '@/lib/vibes';
 
 type UseContextualVenuesOptions = {
   mood?: string | null;
   distanceMap?: Record<string, number>; // venueSlug/id -> distanceMeters
   limit?: number; // default 10
+  phase?: ScoringContext['phase'];
 };
 
 /**
@@ -15,33 +17,37 @@ type UseContextualVenuesOptions = {
  * phase of day, weather at Bondi, and user mood.
  */
 export function useContextualVenues(options: UseContextualVenuesOptions = {}) {
-  const { mood = null, distanceMap = {}, limit = 10 } = options;
+  const { mood = null, distanceMap = {}, limit = 10, phase: phaseOverride } = options;
   const { venues: rawVenues, isLoading: isVenuesLoading } = useVenues();
   
   const [weather, setWeather] = useState<ScoringContext['weather']>('sunny');
+  const [temperatureC, setTemperatureC] = useState<number | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(true);
 
   // 1. Derive Phase from current hour
   const phase = useMemo((): ScoringContext['phase'] => {
+    if (phaseOverride) return phaseOverride;
+
     const hour = new Date().getHours();
     if (hour >= 5 && hour <= 11) return 'morning';
     if (hour >= 12 && hour <= 16) return 'afternoon';
     if (hour >= 17 && hour <= 20) return 'evening';
     return 'night';
-  }, []);
+  }, [phaseOverride]);
 
   // 2. Fetch current weather for Bondi Beach
   useEffect(() => {
     async function fetchWeather() {
       try {
         const res = await fetch(
-          'https://api.open-meteo.com/v1/forecast?latitude=-33.8908&longitude=151.2743&current=weather_code,wind_speed_10m&timezone=Australia%2FSydney'
+          'https://api.open-meteo.com/v1/forecast?latitude=-33.8908&longitude=151.2743&current=temperature_2m,weather_code,wind_speed_10m&timezone=Australia%2FSydney'
         );
         if (!res.ok) throw new Error('Weather API failure');
         
         const data = await res.json();
         const code = data.current?.weather_code ?? 0;
         const wind = data.current?.wind_speed_10m ?? 0;
+        const temp = data.current?.temperature_2m;
 
         let derived: ScoringContext['weather'] = 'sunny';
         
@@ -63,9 +69,11 @@ export function useContextualVenues(options: UseContextualVenuesOptions = {}) {
           derived = 'windy';
         }
 
+        setTemperatureC(typeof temp === 'number' ? temp : null);
         setWeather(derived);
       } catch (err) {
         console.warn('Weather fetch failed, defaulting to sunny:', err);
+        setTemperatureC(null);
         setWeather('sunny');
       } finally {
         setIsWeatherLoading(false);
@@ -85,15 +93,12 @@ export function useContextualVenues(options: UseContextualVenuesOptions = {}) {
     };
 
     const scoredVenues: ScoredVenue[] = rawVenues.map((v) => {
-      // Handle legacy and new schema vibe tags
-      const tags = v.vibeTags || v.details?.vibeTags || [];
-      
       return {
         id: v.id,
         slug: v.slug,
-        name: v.name ?? v.slug,
+        name: v.iykyk?.title ?? v.googleCache?.displayName ?? v.name ?? v.slug,
         score: 0,
-        vibeTags: tags,
+        vibeTags: getVenueVibeTags(v),
         seating: (v as any).seating,
         cuisine: (v as any).cuisine,
         distanceMeters: distanceMap[v.slug] ?? distanceMap[v.id] ?? 0,
@@ -108,5 +113,6 @@ export function useContextualVenues(options: UseContextualVenuesOptions = {}) {
     isLoading: isVenuesLoading || isWeatherLoading,
     phase,
     weather,
+    temperatureC,
   };
 }

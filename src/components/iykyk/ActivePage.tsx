@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dumbbell, CheckCircle, Zap, Clock, Copy, Check, Plus, Loader2, X } from "lucide-react";
+import { Dumbbell, CheckCircle, Zap, Clock, Copy, Check, Plus, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
@@ -17,7 +17,6 @@ import { useVenues } from '@/hooks/useVenues';
 import { useClassDrops } from '@/hooks/useClassDrops';
 import type { ClassDrop } from '@/data/seeds/drops';
 import { useCreators } from '@/hooks/useCreators';
-import { cn } from '@/lib/utils';
 import { useDemoTime } from '@/context/DemoTimeContext';
 import { useToast } from '@/hooks/use-toast';
 
@@ -167,7 +166,7 @@ export function ActivePage() {
     
     const { classDrops, isLoading: areDropsLoading } = useClassDrops();
     const { venues, isLoading: areVenuesLoading } = useVenues();
-    const { creatorsById, isLoading: areCreatorsLoading } = useCreators();
+    const { isLoading: areCreatorsLoading } = useCreators();
 
     useEffect(() => {
         setIsClient(true);
@@ -200,7 +199,7 @@ export function ActivePage() {
             }
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
+        } catch (_err) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }

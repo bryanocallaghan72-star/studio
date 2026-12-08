@@ -6,7 +6,7 @@ import { writeBatch, collection, doc, GeoPoint, serverTimestamp } from 'firebase
 import { SEED_VENUES } from '@/data/seeds/venues';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, CheckCircle, AlertTriangle, Database, FileWarning } from 'lucide-react';
+import { Loader2, CheckCircle, AlertTriangle, Database } from 'lucide-react';
 
 type SeedStatus = 'idle' | 'loading' | 'success' | 'error';
 

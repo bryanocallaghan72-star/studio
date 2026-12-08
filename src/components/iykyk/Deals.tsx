@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useEffect } from 'react';
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Ticket, Utensils, Droplet, ShoppingBag, Calendar, CalendarCheck2, CheckCircle, Copy, Check, Bookmark } from "lucide-react";
@@ -233,7 +233,7 @@ export function Deals() {
             }
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
+        } catch (_err) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }

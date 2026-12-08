@@ -365,13 +365,13 @@ export const HOT_ITEMS: HotItem[] = [
 export const DEALS: Deal[] = [
     {
         id: 'deal-patron',
-        title: "2-for-1 Patrón Margaritas",
+        title: "2-for-1 Margaritas",
         venueSlug: "hotel-ravesis",
-        description: "Enjoy two Patrón Margaritas for the price of one. The perfect sunset drink!",
+        description: "Enjoy two margaritas for the price of one. The perfect sunset drink!",
         imageId: "cocktail-101",
         validity: "Fri & Sat Sunset",
         category: "Food & Drink",
-        tags: ["Weekend", "Sponsored"]
+        tags: ["Weekend"]
     },
     {
         id: 'deal-2',

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   GoogleAuthProvider, 
@@ -37,7 +37,7 @@ export function AuthScreen() {
    * Non-blocking profile synchronization.
    * Navigates immediately and handles the Firestore write in the background.
    */
-  const handleAuthSuccess = (user: any) => {
+  const handleAuthSuccess = useCallback((user: any) => {
     if (!firestore) return;
     
     setIsLoading(true);
@@ -49,7 +49,7 @@ export function AuthScreen() {
 
     // Immediate redirect to the experience
     router.push('/discover');
-  };
+  }, [firestore, router]);
 
   // Check for redirect result on mount (for mobile Google Sign-in)
   useEffect(() => {
@@ -62,7 +62,7 @@ export function AuthScreen() {
         setError(err.message);
       });
     }
-  }, [auth]);
+  }, [auth, handleAuthSuccess]);
 
   const handleGoogleSignIn = async () => {
     if (!auth || !isAgeConfirmed) return;

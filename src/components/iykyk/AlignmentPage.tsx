@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { useDailyCard } from '@/hooks/useDailyCard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 
 // Map alignment internal types to semantic glow colors

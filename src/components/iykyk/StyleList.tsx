@@ -6,10 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Shirt, CheckCircle, Ticket, MapPin, Bookmark, Copy, Check } from "lucide-react";
 import Image from "next/image";
-import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useStyleDrops } from '@/hooks/useStyleDrops';
 import type { StyleDrop } from '@/data/seeds/drops';
@@ -255,7 +253,7 @@ export function StyleList() {
             }
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
+        } catch (_err) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }

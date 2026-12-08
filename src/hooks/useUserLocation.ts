@@ -59,12 +59,15 @@ export function useUserLocation(): UserLocationState {
     };
 
     const handleError = (error: GeolocationPositionError) => {
-      console.error("Geolocation error:", error.message);
+      if (error.code !== error.PERMISSION_DENIED) {
+        console.warn("Geolocation unavailable:", error.message);
+      }
+
       setLocation({
         coords: null,
         accuracyMeters: null,
         isLoading: false,
-        error: error,
+        error,
       });
     };
 

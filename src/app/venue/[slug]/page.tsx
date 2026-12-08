@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import Image from 'next/image';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import {
   MapPin,
@@ -16,11 +15,10 @@ import {
   Phone,
   ExternalLink,
   CheckCircle,
-  Check,
 } from 'lucide-react';
 import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api';
 
-import { useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useCollection, useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -45,14 +43,16 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { logVaultEvent } from '@/lib/vault/logVaultEvent';
 import { trackVenueView } from '@/lib/vault/trackVenueView';
+import { logDecisionEvent } from '@/lib/vault/logDecisionEvent';
 import { useDemoTime } from '@/context/DemoTimeContext';
 import { cn } from '@/lib/utils';
 import { normalizeVenue } from '@/lib/venue-adapter';
 import GoogleAttribution from '@/components/common/GoogleAttribution';
+import { getVenueDisplayVibeTags } from '@/lib/vibes';
+import { routeSlugMatchesVenue } from '@/lib/venue-slugs';
 
 // Updated Venue type for this page supporting both flat and nested schemas
 type Venue = WithId<{
@@ -180,12 +180,33 @@ export default function VenuePage() {
 
   const firestore = useFirestore();
   const { user } = useUser();
-  const venueDocRef = useMemoFirebase(() => {
+  const trackedViewKeyRef = useRef<string | null>(null);
+  const routeVenueDocRef = useMemoFirebase(() => {
     if (!firestore || !slug) return null;
     return doc(firestore, 'venues', slug);
   }, [firestore, slug]);
 
-  const { data: venue, isLoading: isVenueLoading } = useDoc<Venue>(venueDocRef);
+  const { data: routeVenue, isLoading: isRouteVenueLoading } = useDoc<Venue>(routeVenueDocRef);
+
+  const fallbackVenuesQuery = useMemoFirebase(() => {
+    if (!firestore || !slug || isRouteVenueLoading || routeVenue) return null;
+    return query(collection(firestore, 'venues'));
+  }, [firestore, slug, isRouteVenueLoading, routeVenue]);
+
+  const { data: fallbackVenues, isLoading: isFallbackVenuesLoading } = useCollection<Venue>(fallbackVenuesQuery);
+
+  const venue = useMemo(() => {
+    if (routeVenue) return routeVenue;
+    return fallbackVenues?.find((fallbackVenue) => routeSlugMatchesVenue(fallbackVenue, slug)) ?? null;
+  }, [fallbackVenues, routeVenue, slug]);
+
+  const venueDocumentId = venue?.id ?? slug;
+  const venueDocRef = useMemoFirebase(() => {
+    if (!firestore || !venueDocumentId) return null;
+    return doc(firestore, 'venues', venueDocumentId);
+  }, [firestore, venueDocumentId]);
+
+  const isVenueLoading = isRouteVenueLoading || (!routeVenue && Boolean(fallbackVenuesQuery) && isFallbackVenuesLoading);
 
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   // State for the edit form
@@ -231,12 +252,12 @@ export default function VenuePage() {
 
   // Check saved status on mount or when user/venue changes
   useEffect(() => {
-    if (!user || !slug || !firestore) return;
+    if (!user || !venueDocumentId || !firestore) return;
 
     const q = query(
       collection(firestore, 'savedVenues'),
       where('userId', '==', user.uid),
-      where('venueId', '==', slug)
+      where('venueId', '==', venueDocumentId)
     );
 
     getDocs(q).then((snapshot) => {
@@ -248,7 +269,7 @@ export default function VenuePage() {
         setSaveDocId(null);
       }
     }).catch(err => console.warn("Error checking saved status:", err));
-  }, [user, slug, firestore]);
+  }, [user, venueDocumentId, firestore]);
 
   useEffect(() => {
     const photoRef = venue?.photos?.[0] || venue?.photoReference;
@@ -272,11 +293,28 @@ export default function VenuePage() {
   }, [venue]);
 
   useEffect(() => {
-    if (venue && user && slug) {
-        trackVenueView({ uid: user.uid, venueId: slug, venueName: venue.name, imageUrl: photoUrl });
-        logVaultEvent(user.uid, { type: "VENUE_VIEWED", entityType: "venue", entityId: slug, title: venue.name, subtitle: venue.category, imageUrl: photoUrl, meta: { source: "VenuePage" } });
+    if (venue && user && venueDocumentId) {
+        const viewKey = `${user.uid}:${venueDocumentId}`;
+        if (trackedViewKeyRef.current === viewKey) return;
+        trackedViewKeyRef.current = viewKey;
+
+        trackVenueView({ uid: user.uid, venueId: venueDocumentId, venueName: venue.name, imageUrl: photoUrl });
+        logVaultEvent(user.uid, { type: "VENUE_VIEWED", entityType: "venue", entityId: venueDocumentId, title: venue.name, subtitle: venue.category, imageUrl: photoUrl, meta: { source: "VenuePage" } });
+        logDecisionEvent(firestore, {
+          userId: user.uid,
+          eventType: 'view_venue',
+          venueId: venueDocumentId,
+          venueName: venue.name,
+          entityType: 'venue',
+          entityId: venueDocumentId,
+          sourceSurface: 'VenuePage',
+          metadata: {
+            category: normalized?.displayCategory || venue.category,
+            hasPhoto: Boolean(photoUrl),
+          },
+        });
     }
-  }, [venue, user, slug, photoUrl]);
+  }, [venue, user, venueDocumentId, photoUrl, firestore, normalized?.displayCategory]);
 
   const { isLoaded, loadError } = useJsApiLoader({
     id: GOOGLE_MAPS_LOADER_ID,
@@ -367,8 +405,21 @@ export default function VenuePage() {
     ? { lat: normalized.standardCoordinates.latitude, lng: normalized.standardCoordinates.longitude }
     : null;
 
+  const displayVibeTags = getVenueDisplayVibeTags(venue, normalized?.displayCategory);
+
   const handleShare = () => {
     const venueUrl = window.location.href;
+    if (user && venue && venueDocumentId) {
+      logDecisionEvent(firestore, {
+        userId: user.uid,
+        eventType: 'share_venue',
+        venueId: venueDocumentId,
+        venueName: venue.name,
+        entityType: 'venue',
+        entityId: venueDocumentId,
+        sourceSurface: 'VenuePage',
+      });
+    }
     navigator.clipboard.writeText(venueUrl).then(() => {
       toast({
         title: "Link Copied!",
@@ -379,6 +430,17 @@ export default function VenuePage() {
 
   const handleGetDirections = () => {
     if (center) {
+      if (user && venue && venueDocumentId) {
+        logDecisionEvent(firestore, {
+          userId: user.uid,
+          eventType: 'open_directions',
+          venueId: venueDocumentId,
+          venueName: venue.name,
+          entityType: 'venue',
+          entityId: venueDocumentId,
+          sourceSurface: 'VenuePage',
+        });
+      }
       const url = `https://www.google.com/maps/dir/?api=1&destination=${center.lat},${center.lng}`;
       window.open(url, '_blank', 'noopener,noreferrer');
     }
@@ -393,7 +455,7 @@ export default function VenuePage() {
       return;
     }
 
-    if (!firestore || !slug || !venue) return;
+    if (!firestore || !venueDocumentId || !venue) return;
 
     if (isSaved && saveDocId) {
       // Optimistic Update: Unsave
@@ -402,6 +464,15 @@ export default function VenuePage() {
       setSaveDocId(null);
       
       deleteDocumentNonBlocking(doc(firestore, 'savedVenues', currentSaveId));
+      logDecisionEvent(firestore, {
+        userId: user.uid,
+        eventType: 'unsave_venue',
+        venueId: venueDocumentId,
+        venueName: venue.name || normalized?.name || venueDocumentId,
+        entityType: 'venue',
+        entityId: venueDocumentId,
+        sourceSurface: 'VenuePage',
+      });
       toast({
         title: "Removed from favorites",
       });
@@ -411,9 +482,9 @@ export default function VenuePage() {
       
       const saveData = {
         userId: user.uid,
-        venueId: slug,
+        venueId: venueDocumentId,
         slug: slug,
-        venueName: venue.name || normalized?.name || slug,
+        venueName: venue.name || normalized?.name || venueDocumentId,
         savedAt: serverTimestamp(),
       };
 
@@ -421,6 +492,15 @@ export default function VenuePage() {
         if (docRef) {
           setSaveDocId(docRef.id);
         }
+      });
+      logDecisionEvent(firestore, {
+        userId: user.uid,
+        eventType: 'save_venue',
+        venueId: venueDocumentId,
+        venueName: venue.name || normalized?.name || venueDocumentId,
+        entityType: 'venue',
+        entityId: venueDocumentId,
+        sourceSurface: 'VenuePage',
       });
 
       toast({
@@ -456,14 +536,14 @@ export default function VenuePage() {
 
   const handleClaimRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firestore || !slug || !venue) return;
+    if (!firestore || !venueDocumentId || !venue) return;
 
     setIsClaimSubmitting(true);
     
     const requestData = {
-      venueId: slug,
+      venueId: venueDocumentId,
       slug: slug,
-      venueName: venue.name || normalized?.name || slug,
+      venueName: venue.name || normalized?.name || venueDocumentId,
       name: claimName,
       role: claimRole,
       contactEmail: claimEmail,
@@ -551,14 +631,7 @@ export default function VenuePage() {
             {venue.subCategory && (
               <Badge variant="outline" className="text-xs font-semibold border-black/10" style={{ color: 'var(--phase-text)' }}>{venue.subCategory}</Badge>
             )}
-            {venue.vibeTags &&
-              Array.from(
-                new Set(
-                  venue.vibeTags
-                    .filter(Boolean)
-                    .map((tag) => tag.trim())
-                )
-              ).map((tag) => (
+            {displayVibeTags.map((tag) => (
                 <Badge
                   key={tag}
                   variant="secondary"

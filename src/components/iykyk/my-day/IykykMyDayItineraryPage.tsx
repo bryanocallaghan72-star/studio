@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { Card } from "@/components/ui/card";
@@ -44,10 +44,6 @@ export const IykykMyDayItineraryPage = ({ itineraryData, onStartPlan, onBack, on
         return s.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
     };
 
-    if (!itineraryData) {
-        return null;
-    }
-
     const handleSaveAndStart = async () => {
         // Trigger the original transition to confirmation
         onStartPlan(itineraryData);
@@ -81,7 +77,7 @@ export const IykykMyDayItineraryPage = ({ itineraryData, onStartPlan, onBack, on
         setSwapQuery('');
     };
 
-    const getItemType = (item: ItineraryStop) => {
+    const getItemType = useCallback((item: ItineraryStop) => {
         if (!item?.location) return 'Restaurants';
         
         const searchNorm = normalizeString(item.location);
@@ -97,7 +93,7 @@ export const IykykMyDayItineraryPage = ({ itineraryData, onStartPlan, onBack, on
         // Fallback to legacy appData pins mapping
         const pin = appData.map.pins.find(p => normalizeString(p.name) === searchNorm);
         return pin?.type || 'Restaurants';
-    }
+    }, [venues]);
     
     const getImageForStop = (stop: ItineraryStop) => {
         const searchNorm = normalizeString(stop.location);
@@ -184,7 +180,11 @@ export const IykykMyDayItineraryPage = ({ itineraryData, onStartPlan, onBack, on
         }
 
         return filtered.slice(0, 15);
-    }, [editingItem, venues, swapQuery]);
+    }, [editingItem, venues, swapQuery, getItemType]);
+
+    if (!itineraryData) {
+        return null;
+    }
 
     return (
         <motion.div

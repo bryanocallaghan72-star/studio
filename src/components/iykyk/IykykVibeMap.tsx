@@ -1,14 +1,14 @@
 
 "use client";
 
-import { useMemo, useEffect, useState, CSSProperties } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { Loader2, Search, PlusCircle, Utensils, AlertTriangle, Beer, Dumbbell, Waves, Shirt, Sun, Coffee, Sparkles, Zap, Star, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GoogleMap, useJsApiLoader, MarkerF, Autocomplete } from "@react-google-maps/api";
 import { resolveVenueHref } from "@/lib/venueUtils";
 import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
-import { collection, query, where, doc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
+import { collection, doc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
 import { WithId } from "@/firebase/firestore/use-collection";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,8 @@ import type { Venue } from '@/types/venue';
 import { venueToMapPin, type MapPinData } from "@/adapters/venueToMapPin";
 import { useMapTheme, type MapPhase } from "@/hooks/useMapTheme";
 import { useDemoTime } from "@/context/DemoTimeContext";
-import { MOOD_BUCKETS } from "@/lib/scoring";
+import { VIBE_FILTERS, venueMatchesVibeFilter } from "@/lib/vibes";
+import { routeSlugMatchesVenue } from "@/lib/venue-slugs";
 
 // Map container style
 const containerStyle = {
@@ -36,6 +37,13 @@ const containerStyle = {
 const defaultCenter = {
   lat: -33.891,
   lng: 151.276
+};
+
+const bondiSearchBounds = {
+  north: -33.862,
+  south: -33.914,
+  east: 151.292,
+  west: 151.245,
 };
 
 export function IykykVibeMap() {
@@ -69,14 +77,8 @@ export function IykykVibeMap() {
 
   const venuesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    const venuesCollection = collection(firestore, 'venues');
-
-    if (venueSlug) {
-      return query(venuesCollection, where('slug', '==', venueSlug));
-    }
-    
-    return venuesCollection;
-  }, [firestore, venueSlug]);
+    return collection(firestore, 'venues');
+  }, [firestore]);
 
   const { data: venues, isLoading: isVenuesLoading } = useCollection<WithId<Venue>>(venuesQuery);
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -86,23 +88,12 @@ export function IykykVibeMap() {
     if (!venues) return [];
     
     return venues
+      .filter((venue) => !venueSlug || routeSlugMatchesVenue(venue, venueSlug))
       .map(venueToMapPin)
       .filter((pin): pin is MapPinData => pin !== null)
       .filter(pin => {
         if (activeTab === 'All' || venueSlug) return true;
-
-        const vibeTags = pin.vibeTags || [];
-        const normalizedMood = activeTab.toLowerCase();
-        const bucket = MOOD_BUCKETS[normalizedMood];
-        const lowerVibeTags = vibeTags.map(tag => tag.toLowerCase());
-
-        // A venue passes the filter if any of its lowercased vibeTags appear in the bucket
-        const bucketMatch = bucket && lowerVibeTags.some(tag => bucket.includes(tag));
-        
-        // OR if a vibeTag directly matches selectedMood case-insensitively (fallback)
-        const directMatch = lowerVibeTags.includes(normalizedMood);
-
-        return bucketMatch || directMatch;
+        return venueMatchesVibeFilter(pin.vibeTags || [], activeTab);
       });
   }, [venues, activeTab, venueSlug]);
 
@@ -255,39 +246,12 @@ export function IykykVibeMap() {
     styles: mapStyles,
   }), [mapStyles]);
 
-  if (loadError) {
-    return (
-      <div className="p-10 text-center flex flex-col items-center justify-center h-full space-y-4 bg-destructive/5 rounded-2xl border border-destructive/10 m-4">
-        <div className="bg-destructive/10 p-4 rounded-full text-destructive">
-          <AlertTriangle className="h-10 w-10" />
-        </div>
-        <h3 className="text-xl font-bold text-foreground">Map Load Error</h3>
-        <p className="text-muted-foreground max-md text-sm">
-          The Google Maps API failed to load. This is often due to <strong>Referrer Restrictions</strong> on your API key in the Cloud Console.
-        </p>
-        <div className="bg-card p-3 rounded-lg border border-border text-xs font-mono break-all select-all text-card-foreground">
-          {currentOrigin}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Ensure the domain above is authorized in your <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Google Cloud Console</a>.
-        </p>
-      </div>
-    );
-  }
-  
-  if (!isKeyValid) {
-    return (
-      <div className="p-10 text-center flex flex-col items-center justify-center h-full space-y-4">
-        <div className="bg-destructive/10 p-4 rounded-full">
-          <Utensils className="h-10 w-10 text-destructive" />
-        </div>
-        <h3 className="text-xl font-bold">Google Maps API Key Missing</h3>
-        <p className="text-muted-foreground max-w-xs">
-          Please set a valid <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> in your environment variables to view the vibe map.
-        </p>
-      </div>
-    );
-  }
+  const autocompleteOptions = useMemo<google.maps.places.AutocompleteOptions>(() => ({
+    bounds: bondiSearchBounds,
+    componentRestrictions: { country: "au" },
+    fields: ["place_id", "name", "formatted_address", "vicinity", "geometry.location"],
+    strictBounds: false,
+  }), []);
 
   const categoryData = {
     ...CATEGORIES,
@@ -320,12 +284,72 @@ export function IykykVibeMap() {
     "Group Energy": <UserPlus className="mr-2 h-4 w-4" />,
   };
 
-  const mapFilterCategories = ["All", "Local Favourite", "Sunset Ritual", "Buzzing", "Hidden Gem", "Morning Reset", "Date Night", "Group Energy"];
+  const mapFilterCategories = VIBE_FILTERS;
 
   const getButtonText = () => {
       if (isSaving || isUserLoading) return "Loading...";
       if (!user) return "Sign in to add";
       return "Add to iykyk Map";
+  }
+
+  const renderVibeFilters = () => (
+    <div className="flex overflow-x-auto pb-2 scrollbar-hide -mx-2">
+      {mapFilterCategories.map((categoryKey) => {
+          const isActive = activeTab === categoryKey;
+          return (
+              <button
+                  key={categoryKey}
+                  onClick={() => handleTabChange(categoryKey)}
+                  className={cn(
+                      "flex-shrink-0 px-4 py-2 text-sm font-semibold rounded-full mx-1 transition-all duration-300 inline-flex items-center shadow-sm outline-none focus:outline-none focus:ring-0",
+                      isActive 
+                          ? "text-white" 
+                          : "bg-[rgba(128,128,128,0.15)] hover:bg-[rgba(128,128,128,0.25)]"
+                  )}
+                  style={isActive 
+                    ? { backgroundColor: 'var(--phase-accent)' } 
+                    : { color: 'var(--phase-text)', opacity: 0.7 }}
+              >
+                  {vibeIcons[categoryKey]}
+                  {categoryKey}
+              </button>
+          )
+      })}
+    </div>
+  );
+
+  if (loadError) {
+    return (
+      <div className="p-10 text-center flex flex-col items-center justify-center h-full space-y-4 bg-destructive/5 rounded-2xl border border-destructive/10 m-4">
+        <div className="bg-destructive/10 p-4 rounded-full text-destructive">
+          <AlertTriangle className="h-10 w-10" />
+        </div>
+        <h3 className="text-xl font-bold text-foreground">Map Load Error</h3>
+        <p className="text-muted-foreground max-md text-sm">
+          The Google Maps API failed to load. This is often due to <strong>Referrer Restrictions</strong> on your API key in the Cloud Console.
+        </p>
+        <div className="bg-card p-3 rounded-lg border border-border text-xs font-mono break-all select-all text-card-foreground">
+          {currentOrigin}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Ensure the domain above is authorized in your <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Google Cloud Console</a>.
+        </p>
+      </div>
+    );
+  }
+  
+  if (!isKeyValid) {
+    return (
+      <div className="p-10 text-center flex flex-col items-center justify-center h-full space-y-4">
+        <div className="bg-destructive/10 p-4 rounded-full">
+          <Utensils className="h-10 w-10 text-destructive" />
+        </div>
+        <h3 className="text-xl font-bold">Google Maps API Key Missing</h3>
+        <p className="text-muted-foreground max-w-xs">
+          Add a valid <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> to preview the real Vibe Map locally.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -335,6 +359,7 @@ export function IykykVibeMap() {
               <Autocomplete
                 onLoad={(ac) => setAutocomplete(ac)}
                 onPlaceChanged={handlePlaceSelect}
+                options={autocompleteOptions}
               >
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"/>
@@ -359,29 +384,7 @@ export function IykykVibeMap() {
                 </div>
             )}
 
-            <div className="flex overflow-x-auto pb-2 scrollbar-hide -mx-2">
-                {mapFilterCategories.map((categoryKey) => {
-                    const isActive = activeTab === categoryKey;
-                    return (
-                        <button
-                            key={categoryKey}
-                            onClick={() => handleTabChange(categoryKey)}
-                            className={cn(
-                                "flex-shrink-0 px-4 py-2 text-sm font-semibold rounded-full mx-1 transition-all duration-300 inline-flex items-center shadow-sm outline-none focus:outline-none focus:ring-0",
-                                isActive 
-                                    ? "text-white" 
-                                    : "bg-[rgba(128,128,128,0.15)] hover:bg-[rgba(128,128,128,0.25)]"
-                            )}
-                            style={isActive 
-                              ? { backgroundColor: 'var(--phase-accent)' } 
-                              : { color: 'var(--phase-text)', opacity: 0.7 }}
-                        >
-                            {vibeIcons[categoryKey]}
-                            {categoryKey}
-                        </button>
-                    )
-                })}
-            </div>
+            {renderVibeFilters()}
         </div>
 
         <div className="flex-grow flex flex-col relative rounded-lg overflow-hidden mt-32 md:mt-40">

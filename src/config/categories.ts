@@ -1,4 +1,4 @@
-import { Sparkles, Coffee, Utensils, Beer, Dumbbell, Sun, Calendar, Zap, Waves, Shirt, Gift, UserPlus, Star } from 'lucide-react';
+import { Sparkles, Coffee, Utensils, Beer, Dumbbell, Sun, Calendar, Zap, Waves, Shirt, Gift } from 'lucide-react';
 
 export const CATEGORIES = {
     "All": { icon: Sparkles, color: '#f8fafc', textColor: '#0f172a' },

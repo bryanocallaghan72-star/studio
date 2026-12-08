@@ -1,14 +1,13 @@
 'use client';
 
-import { useMemo, useState, useEffect, useTransition } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from 'next/navigation';
-import { Rss, Star, MapPin, Loader2, Edit, Ticket, Users } from "lucide-react";
+import { Rss, MapPin, Loader2, Edit, Ticket, Users } from "lucide-react";
 import { doc, getDoc, increment, serverTimestamp } from 'firebase/firestore';
 
-import { Header } from "@/components/iykyk/Header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

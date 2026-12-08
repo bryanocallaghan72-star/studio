@@ -22,27 +22,10 @@ export type ScoredVenue = {
   distanceMeters?: number;
 };
 
-const SOCIAL_TAGS = ['social', 'buzzing', 'lively', 'groups', 'group energy', 'late night'];
-const CHILL_TAGS = ['relaxed', 'quiet', 'intimate', 'cosy', 'hidden gem', 'local favourite', 'neighbourhood spot'];
-const OUTDOOR_TAGS = ['beachside', 'alfresco', 'ocean views', 'sunny', 'outdoor dining', 'post-surf', 'sunset ritual'];
-const FOOD_TAGS = ['brunch', 'coffee', 'cocktails', 'wine bar', 'date night'];
+import { MOOD_BUCKETS } from '@/lib/vibes';
 
-/**
- * Mood Buckets for mapping high-level filters to sets of related tags.
- */
-export const MOOD_BUCKETS: Record<string, string[]> = {
-  'social': SOCIAL_TAGS,
-  'chill': CHILL_TAGS,
-  'cosy': CHILL_TAGS,
-  'outdoor': OUTDOOR_TAGS,
-  'food': FOOD_TAGS,
-  'local favourite': ['local favourite', 'post-surf', 'community', 'group energy', 'neighbourhood gem'],
-  'sunset ritual':   ['sunset ritual', 'cocktails', 'date night', 'lively', 'wine', 'wine bar'],
-  'buzzing':         ['buzzing', 'social', 'lively', 'group energy', 'high voltage', 'post-surf'],
-  'hidden gem':      ['hidden gem', 'neighbourhood gem', 'intimate'],
-  'morning reset':   ['morning reset', 'wellness', 'pilates', 'yoga', 'barre', 'coffee', 'healthy eats', 'smoothies', 'grab-and-go'],
-  'date night':      ['date night', 'cocktails', 'hidden gem', 'intimate', 'wine', 'wine bar', 'modern dining', 'sunset ritual'],
-};
+const SOCIAL_TAGS = MOOD_BUCKETS.social;
+const OUTDOOR_TAGS = MOOD_BUCKETS.outdoor;
 
 /**
  * Calculates a contextual relevance score for a venue.

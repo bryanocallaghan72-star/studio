@@ -190,7 +190,7 @@ export async function seedAllDrops(
         const collectionRef = collection(firestore, name);
         totalItems += data.length;
 
-        let existingIds = new Set<string>();
+        const existingIds = new Set<string>();
         if (mode === 'skip-if-exists') {
             const snapshot = await getDocs(collectionRef);
             snapshot.forEach((doc) => existingIds.add(doc.id));

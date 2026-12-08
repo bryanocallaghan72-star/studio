@@ -16,6 +16,7 @@ export interface Venue {
     category?: string;
     vibeTags?: string[];
     curatedDescription?: string;
+    openingHours?: string;
     perks?: string[];
     claimConfig?: any;
   };
@@ -58,6 +59,15 @@ export interface Venue {
   priceLevel?: number | null;
   businessStatus?: string;
   forceOpen?: boolean;
+  ownerHours?: string;
+  openingHoursText?: string;
+  openingHours?: string | {
+    periods?: Array<{
+      open: { day: number; time: string };
+      close?: { day: number; time: string };
+    }>;
+    weekdayText?: string[];
+  };
 
   // new nested legacy fields
   location?: {
@@ -69,6 +79,7 @@ export interface Venue {
   details?: {
     category?: string;
     description?: string;
+    openingHours?: string;
     vibeTags?: string[];
     currentVibe?: string;
   };

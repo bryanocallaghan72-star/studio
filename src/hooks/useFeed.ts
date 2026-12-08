@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { type FeedItem, type PhotoFeedItem, appData } from '@/lib/data';
+import { type PhotoFeedItem, appData } from '@/lib/data';
 
 /**
  * @fileOverview Hook to fetch and unify social content from Firestore.

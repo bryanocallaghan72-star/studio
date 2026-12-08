@@ -11,7 +11,6 @@ import { useUser, useFirestore } from '@/firebase';
 import { doc, increment, addDoc, collection, query, orderBy, getDocs, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
-import { cn } from '@/lib/utils';
 
 export interface FeedPost {
   id: string;

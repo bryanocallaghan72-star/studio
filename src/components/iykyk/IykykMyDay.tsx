@@ -2,7 +2,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import { Itinerary, ItineraryStop } from '@/ai/schemas';
@@ -104,7 +103,7 @@ export function IykykMyDay() {
              * for the heldStops array using .omit(). If we pass the full objects, Zod validation
              * on the server will fail with an 'unrecognized_keys' error.
              */
-            const cleanedHeldStops = heldStops.map(({ id, isHeld, ...rest }) => rest);
+            const cleanedHeldStops = heldStops.map(({ id: _id, isHeld: _isHeld, ...rest }) => rest);
 
             const request = {
                 ...(currentVibe.request as Record<string, unknown>),

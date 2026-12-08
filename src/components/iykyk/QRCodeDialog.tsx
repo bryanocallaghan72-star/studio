@@ -53,7 +53,7 @@ export function QRCodeDialog({ isOpen, onOpenChange, deal }: QRCodeDialogProps) 
       }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
+    } catch (_err) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

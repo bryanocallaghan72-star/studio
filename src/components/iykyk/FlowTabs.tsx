@@ -4,18 +4,25 @@ import { useState, useEffect, memo, useMemo } from 'react';
 import { Moon, Sparkles, Sun, MapPin, Coffee, Utensils, Beer, Waves, Navigation } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '../ui/skeleton';
 import { useVenues } from '@/hooks/useVenues';
-import type { Venue } from '@/types/venue';
 import { useDemoTime } from "@/context/DemoTimeContext";
-import { isVenueOpen } from "@/lib/venue-status";
+import { getVenueOpenStatus } from "@/lib/venue-status";
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { normalizeVenue } from '@/lib/venue-adapter';
 import { useContextualVenues } from '@/hooks/useContextualVenues';
+import { useFirestore, useUser } from '@/firebase';
+import { logDecisionEvent } from '@/lib/vault/logDecisionEvent';
+import type { ScoringContext } from '@/lib/scoring';
+import {
+  FLOW_SUBCATEGORY_MAP,
+  type FlowSubCategory,
+  venueMatchesFlowSubCategory,
+} from '@/lib/vibes';
+import { getCanonicalVenueSlug } from '@/lib/venue-slugs';
 import GoogleAttribution from '@/components/common/GoogleAttribution';
 
 type Mood = 'Outdoor' | 'Social' | 'Chill' | 'Active' | 'Cosy';
@@ -41,7 +48,17 @@ function getDistanceFromLatLonInM(lat1: number, lon1: number, lat2: number, lon2
   return R * c;
 }
 
-const VenueCard = memo(({ venue, distanceMeters }: { venue: any; distanceMeters?: number }) => {
+const VenueCard = memo(({
+    venue,
+    distanceMeters,
+    statusLabel,
+    onSelect,
+}: {
+    venue: any;
+    distanceMeters?: number;
+    statusLabel?: string;
+    onSelect?: () => void;
+}) => {
     const normalized = normalizeVenue(venue);
     if (!normalized) return null;
 
@@ -55,7 +72,7 @@ const VenueCard = memo(({ venue, distanceMeters }: { venue: any; distanceMeters?
         "https://images.unsplash.com/photo-1572120360610-d971b9d7767c?w=800&auto=format&fit=crop";
 
     return (
-        <Link href={`/venue/${normalized.slug}`}>
+        <Link href={`/venue/${getCanonicalVenueSlug(normalized)}`} onClick={onSelect}>
             <Card className="group relative h-64 overflow-hidden rounded-2xl border border-black/[0.08] shadow-sm transition-all hover:shadow-xl hover:-translate-y-1">
                  <div className="absolute inset-0">
                     <img
@@ -72,6 +89,11 @@ const VenueCard = memo(({ venue, distanceMeters }: { venue: any; distanceMeters?
                 <div className="absolute inset-0 flex flex-col justify-end p-4 text-white">
                     <div className="flex items-start justify-between gap-2">
                         <div className="space-y-0.5">
+                            {statusLabel && (
+                                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-200">
+                                    {statusLabel}
+                                </p>
+                            )}
                             <h3 className="text-lg font-bold leading-tight">{normalized.name}</h3>
                             <p className="text-xs text-white/60 line-clamp-1 flex items-center gap-1">
                                 <MapPin size={10} />
@@ -100,12 +122,6 @@ const VenueCard = memo(({ venue, distanceMeters }: { venue: any; distanceMeters?
 VenueCard.displayName = 'VenueCard';
 
 
-const getVenuesForTime = (time: 'morning' | 'day' | 'golden' | 'night', allVenues: Venue[]) => {
-    // Phase logic is now handled primarily by the contextual ranker or broad category hints
-    // as detailed period data is no longer cached.
-    return allVenues;
-};
-
 const getCurrentTimeCategory = (hour: number): 'morning' | 'day' | 'golden' | 'night' => {
     if (hour >= 5 && hour < 10) return 'morning'; 
     if (hour >= 10 && hour < 17) return 'day';
@@ -113,37 +129,13 @@ const getCurrentTimeCategory = (hour: number): 'morning' | 'day' | 'golden' | 'n
     return 'night'; 
 };
 
-type SubCategory = 'All' | 'Brunch' | 'Food' | 'Drinks' | 'Nightlife' | 'Vibes' | 'Active';
-
-const SUBCATEGORY_MAP: { [key: string]: SubCategory[] } = {
-    morning: ['All', 'Brunch', 'Active'],
-    day:     ['All', 'Brunch', 'Food', 'Vibes', 'Active'],
-    golden:  ['All', 'Food', 'Drinks', 'Vibes'],
-    night:    ['All', 'Drinks', 'Nightlife'],
+const getScoringPhase = (tab: 'morning' | 'day' | 'golden' | 'night'): ScoringContext['phase'] => {
+    if (tab === 'day') return 'afternoon';
+    if (tab === 'golden') return 'evening';
+    return tab;
 };
 
-const CATEGORY_ALIASES: { [key: string]: SubCategory } = {
-    "Brunch": "Brunch",
-    "Aesthetic Brunch": "Brunch",
-    "Cafe & Matcha": "Brunch",
-    "Viral Matcha": "Brunch",
-    "Restaurants": "Food",
-    "Sushi": "Food",
-    "Sushi & Sake": "Food",
-    "Social Dining": "Food",
-    "Cocktails": "Drinks",
-    "Cocktail Bar": "Drinks",
-    "Beachfront Bar": "Drinks",
-    "Nightlife": "Nightlife",
-    "Italo Disco Dining": "Nightlife",
-    "Vibes": "Vibes",
-    "Beach Club Vibe": "Vibes",
-    "Iconic View": "Vibes",
-    "Health & Fitness": "Active",
-    "Surf": "Active",
-};
-
-const SUBCATEGORY_ICONS: Record<SubCategory, React.ElementType> = {
+const SUBCATEGORY_ICONS: Record<FlowSubCategory, React.ElementType> = {
     All: Sparkles,
     Brunch: Coffee,
     Food: Utensils,
@@ -186,13 +178,15 @@ export function FlowTabsSkeleton() {
 
 export function FlowTabs() {
   const [activeTab, setActiveTab] = useState<'morning' | 'day' | 'golden' | 'night'>('morning');
-  const [activeSubCategory, setActiveSubCategory] = useState<SubCategory>('All');
+  const [activeSubCategory, setActiveSubCategory] = useState<FlowSubCategory>('All');
   const [activeMood, setActiveMood] = useState<Mood>('Chill');
-  const [weather, setWeather] = useState<{ temp: number; code: number } | null>(null);
 
   const { venues, isLoading, error } = useVenues();
   const { mockDate } = useDemoTime();
   const { coords: userCoords } = useUserLocation();
+  const firestore = useFirestore();
+  const { user } = useUser();
+  const scoringPhase = getScoringPhase(activeTab);
 
   const distanceMap = useMemo(() => {
     if (!userCoords || !venues) return {};
@@ -211,15 +205,12 @@ export function FlowTabs() {
     return map;
   }, [userCoords, venues]);
 
-  const { venues: rankedVenues, isLoading: isRanking, phase: derivedPhase, weather: derivedWeather } = useContextualVenues({ mood: activeMood, distanceMap, limit: 10 });
-
-  const contextualVenues = useMemo(() => {
-    if (!rankedVenues || !venues) return [];
-    return rankedVenues.map(rv => {
-      const full = venues.find(v => v.id === rv.id);
-      return { ...full, ...rv };
-    });
-  }, [rankedVenues, venues]);
+  const {
+    venues: rankedVenues,
+    phase: derivedPhase,
+    weather: derivedWeather,
+    temperatureC,
+  } = useContextualVenues({ mood: activeMood, distanceMap, limit: 250, phase: scoringPhase });
   
   useEffect(() => {
     const currentHour = mockDate.getHours();
@@ -228,81 +219,147 @@ export function FlowTabs() {
     setActiveSubCategory('All'); 
   }, [mockDate]);
 
-  // Weather and Mood Logic
   useEffect(() => {
-    async function fetchWeather() {
-      try {
-        const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-33.8915&longitude=151.2767&current=temperature_2m,weathercode');
-        const data = await res.json();
-        if (data && data.current) {
-          const { temperature_2m: temp, weathercode: code } = data.current;
-          setWeather({ temp, code });
-          
-          const isSunny = code < 3;
-          const isRainy = code >= 61;
-          
-          let nextMood: Mood = 'Chill';
-          if (activeTab === 'night') {
-            nextMood = 'Social';
-          } else if (isRainy) {
-            nextMood = 'Cosy';
-          } else if (isSunny && activeTab === 'morning') {
-            nextMood = 'Active';
-          } else if (isSunny && temp > 22 && (activeTab === 'day' || activeTab === 'golden')) {
-            nextMood = 'Outdoor';
-          } else {
-            nextMood = 'Chill';
-          }
-          
-          setActiveMood(nextMood);
-        }
-      } catch (err) {
-        console.warn("FlowTabs: Weather fetch failed", err);
-        setActiveMood('Chill');
-      }
+    const isSunny = derivedWeather === 'sunny';
+    const isRainy = derivedWeather === 'rainy';
+
+    let nextMood: Mood = 'Chill';
+    if (activeTab === 'night') {
+      nextMood = 'Social';
+    } else if (isRainy) {
+      nextMood = 'Cosy';
+    } else if (isSunny && activeTab === 'morning') {
+      nextMood = 'Active';
+    } else if (isSunny && (temperatureC ?? 0) > 22 && (activeTab === 'day' || activeTab === 'golden')) {
+      nextMood = 'Outdoor';
     }
-    fetchWeather();
-  }, [activeTab]);
+    
+    setActiveMood(nextMood);
+  }, [activeTab, derivedWeather, temperatureC]);
 
   const tabData = useMemo(() => {
-    if (!venues) return [];
     return [
-        { value: 'morning' as const, label: 'Morning', icon: Sun, venues: getVenuesForTime('morning', venues) },
-        { value: 'day' as const, label: 'Day', icon: Sparkles, venues: getVenuesForTime('day', venues) },
-        { value: 'golden' as const, label: 'Golden', icon: Sparkles, venues: getVenuesForTime('golden', venues) },
-        { value: 'night' as const, label: 'Night', icon: Moon, venues: getVenuesForTime('night', venues) },
+        { value: 'morning' as const, label: 'Morning', icon: Sun },
+        { value: 'day' as const, label: 'Day', icon: Sparkles },
+        { value: 'golden' as const, label: 'Golden', icon: Sparkles },
+        { value: 'night' as const, label: 'Night', icon: Moon },
       ]
-  }, [venues]);
+  }, []);
 
   const handleTabChange = (value: string) => {
       const newTab = value as 'morning' | 'day' | 'golden' | 'night';
       setActiveTab(newTab);
       setActiveSubCategory('All');
+      if (user) {
+        logDecisionEvent(firestore, {
+          userId: user.uid,
+          eventType: 'select_flow_filter',
+          sourceSurface: 'Flow',
+          metadata: {
+            filterType: 'time',
+            timeTab: newTab,
+            mood: activeMood,
+            subCategory: 'All',
+            weather: derivedWeather,
+            temperatureC,
+          },
+        });
+      }
+  };
+
+  const handleMoodChange = (mood: Mood) => {
+    setActiveMood(mood);
+    if (user) {
+      logDecisionEvent(firestore, {
+        userId: user.uid,
+        eventType: 'select_flow_filter',
+        sourceSurface: 'Flow',
+        metadata: {
+          filterType: 'mood',
+          timeTab: activeTab,
+          mood,
+          subCategory: activeSubCategory,
+          weather: derivedWeather,
+          temperatureC,
+        },
+      });
+    }
+  };
+
+  const handleSubCategoryChange = (subCategory: FlowSubCategory) => {
+    setActiveSubCategory(subCategory);
+    if (user) {
+      logDecisionEvent(firestore, {
+        userId: user.uid,
+        eventType: 'select_flow_filter',
+        sourceSurface: 'Flow',
+        metadata: {
+          filterType: 'subCategory',
+          timeTab: activeTab,
+          mood: activeMood,
+          subCategory,
+          weather: derivedWeather,
+          temperatureC,
+        },
+      });
+    }
+  };
+
+  const handleVenueSelect = (venue: any) => {
+    if (!user) return;
+
+    const normalized = normalizeVenue(venue);
+    const status = getVenueOpenStatus(venue, mockDate);
+    logDecisionEvent(firestore, {
+      userId: user.uid,
+      eventType: 'open_flow_venue',
+      venueId: venue.id,
+      venueName: normalized?.name ?? venue.name ?? venue.slug,
+      entityType: 'venue',
+      entityId: venue.id,
+      sourceSurface: 'Flow',
+      metadata: {
+        timeTab: activeTab,
+        mood: activeMood,
+        subCategory: activeSubCategory,
+        weather: derivedWeather,
+        temperatureC,
+        openStatus: status.label,
+        openStatusSource: status.source,
+        recommendationReason: `${activeTab}_${activeMood}_${activeSubCategory}`,
+      },
+    });
   };
   
   const filteredVenues = useMemo(() => {
-    const venuesForTime = tabData.find(t => t.value === activeTab)?.venues || [];
+    const venuesForTime = venues || [];
     
-    // Fail-open on unknown status (null) since detail data is no longer cached.
-    const openVenues = venuesForTime.filter(v => isVenueOpen(v, mockDate) !== false);
+    // Confirmed-closed venues never show. Confirmed-open venues come first.
+    // Venues with no hours yet still show, after the confirmed-open ones,
+    // so Flow is never blank while hours are being entered in /admin.
+    const isOpenById = new Map(venuesForTime.map(v => [v.id, getVenueOpenStatus(v, mockDate).isOpen]));
+    const openVenues = venuesForTime.filter(v => isOpenById.get(v.id) !== false);
+    const rankById = new Map(rankedVenues.map((venue, index) => [venue.id, index]));
+    const rankedOpenVenues = [...openVenues].sort((a, b) => {
+      const knownA = isOpenById.get(a.id) === true ? 0 : 1;
+      const knownB = isOpenById.get(b.id) === true ? 0 : 1;
+      if (knownA !== knownB) return knownA - knownB;
+      const rankA = rankById.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = rankById.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return rankA - rankB;
+    });
 
     if (activeSubCategory === 'All') {
-        return openVenues;
+        return rankedOpenVenues;
     }
-    return openVenues.filter(venue => {
-        const category = venue.category || venue.details?.category;
-        if (!category) return false;
-        
-        const mappedCategory = CATEGORY_ALIASES[category] || category;
-        return mappedCategory === activeSubCategory;
-    });
-  }, [activeTab, activeSubCategory, tabData, mockDate]);
+    return rankedOpenVenues.filter((venue) => venueMatchesFlowSubCategory(venue, activeSubCategory));
+  }, [activeSubCategory, mockDate, rankedVenues, venues]);
 
   const needsAttribution = useMemo(() => {
     return filteredVenues.some(v => !!v.googleCache);
   }, [filteredVenues]);
 
-  const availableSubcategories = SUBCATEGORY_MAP[activeTab];
+  const availableSubcategories = FLOW_SUBCATEGORY_MAP[activeTab];
 
   const getWeatherEmoji = (code: number) => {
     if (code < 3) return '☀️';
@@ -355,7 +412,7 @@ export function FlowTabs() {
                     return (
                         <button
                             key={mood}
-                            onClick={() => setActiveMood(mood)}
+                            onClick={() => handleMoodChange(mood)}
                             className={cn(
                                 "flex-shrink-0 px-4 py-1.5 rounded-full text-[12px] font-bold transition-all duration-200 outline-none focus:outline-none focus:ring-0",
                                 isActive 
@@ -371,9 +428,9 @@ export function FlowTabs() {
                     );
                 })}
             </div>
-            {weather && (
+            {temperatureC !== null && (
                 <div className="flex-shrink-0 text-[11px] font-bold text-muted-foreground uppercase whitespace-nowrap mb-1">
-                    {getWeatherEmoji(weather.code)} {Math.round(weather.temp)}°
+                    {weatherIcons[derivedWeather] || getWeatherEmoji(3)} {Math.round(temperatureC)}°
                 </div>
             )}
         </div>
@@ -385,7 +442,7 @@ export function FlowTabs() {
                 return (
                     <button 
                         key={subCategory}
-                        onClick={() => setActiveSubCategory(subCategory)}
+                        onClick={() => handleSubCategoryChange(subCategory)}
                         className={cn(
                             "flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-[12px] font-bold transition-all duration-200 outline-none focus:outline-none focus:ring-0",
                             isActive 
@@ -418,6 +475,7 @@ export function FlowTabs() {
             )}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredVenues.map(venue => {
+                    const status = getVenueOpenStatus(venue, mockDate);
                     let distanceMeters: number | undefined = (venue as any).distanceMeters;
                     if (distanceMeters === undefined && userCoords) {
                         const normalized = normalizeVenue(venue);
@@ -430,7 +488,15 @@ export function FlowTabs() {
                             );
                         }
                     }
-                    return <VenueCard key={venue.id} venue={venue} distanceMeters={distanceMeters} />;
+                    return (
+                        <VenueCard
+                            key={venue.id}
+                            venue={venue}
+                            distanceMeters={distanceMeters}
+                            statusLabel={status.label}
+                            onSelect={() => handleVenueSelect(venue)}
+                        />
+                    );
                 })}
             </div>
              

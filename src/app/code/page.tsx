@@ -4,8 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Code, Rss, Trophy, Loader2, ChevronRight } from "lucide-react";
+import { Code, Trophy, Loader2, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { AreaChart, Area, ResponsiveContainer } from 'recharts';
 import { useCreators } from '@/hooks/useCreators';
