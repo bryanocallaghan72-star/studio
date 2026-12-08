@@ -4,8 +4,8 @@
   "description": "Your real-time cultural portal to Bondi.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#05014a",
-  "theme_color": "#05014a",
+  "background_color": "#97a8b2",
+  "theme_color": "#97a8b2",
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
